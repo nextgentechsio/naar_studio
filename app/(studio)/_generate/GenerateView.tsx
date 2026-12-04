@@ -521,26 +521,31 @@ export default function GenerateView() {
                   }
                   size={36}
                 />
-                <select
-                  id="generate-project"
-                  required
-                  value={project}
-                  onChange={(event) => setProject(event.target.value)}
-                  className={cx(
-                    inputClass,
-                    "min-w-0",
-                    !project && "text-fg-subtle",
-                  )}
-                >
-                  <option value="" disabled>
-                    Select project
-                  </option>
-                  {projects.map((item) => (
-                    <option key={item} value={item}>
-                      {item}
+                {/* The project is easy to miss and every run's
+                    cost goes to it: a laser light in Google's
+                    colours runs round the select's edge */}
+                <div className="ui-laser h-10 min-w-0 flex-1 rounded-lg">
+                  <select
+                    id="generate-project"
+                    required
+                    value={project}
+                    onChange={(event) => setProject(event.target.value)}
+                    className={cx(
+                      inputClass,
+                      "h-full rounded-md border-0 bg-[var(--menu)]!",
+                      !project && "text-fg-subtle",
+                    )}
+                  >
+                    <option value="" disabled>
+                      Select project
                     </option>
-                  ))}
-                </select>
+                    {projects.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {/* Lined up under the select (avatar 36px + gap) */}
               {projectHint && (

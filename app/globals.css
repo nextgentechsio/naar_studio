@@ -780,6 +780,44 @@ body {
   animation: ui-step-back 0.3s cubic-bezier(0.2, 0.9, 0.3, 1) both;
 }
 
+/* A laser light in Google's four colours that runs round
+   a control's edge, over a faint outline. Wrap the
+   control (solid background, no border, radius 2px less
+   than the wrapper's) in it */
+@property --laser-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.ui-laser {
+  padding: 2px;
+  background:
+    conic-gradient(
+      from var(--laser-angle),
+      transparent 0deg 190deg,
+      #4285f4 235deg,
+      #ea4335 275deg,
+      #fbbc05 315deg,
+      #34a853 352deg,
+      transparent 360deg
+    ),
+    var(--line-strong);
+  animation: ui-laser 3s linear infinite;
+}
+
+@keyframes ui-laser {
+  to {
+    --laser-angle: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-laser {
+    animation: none;
+  }
+}
+
 /* Placeholder while something loads */
 .ui-skeleton {
   background: linear-gradient(

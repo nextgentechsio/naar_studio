@@ -17,6 +17,7 @@ import {
   ROLE_LABELS,
 } from "@/lib/auth/roles";
 import AppFooter from "@/app/components/AppFooter";
+import ProviderLogo, { type ProviderLogoName } from "@/app/components/ProviderLogo";
 import { APP_NAME } from "@/lib/app-info";
 import { canUsePlatform, type PlatformKey } from "@/lib/auth/platforms";
 import { signOut, useStudio } from "./StudioProvider";
@@ -36,7 +37,8 @@ import { useDialog } from "./useDialog";
 // Grouped by job: Create → Library → Spend → Admin.
 // --------------------------------------------------
 
-type NavItem = { href: string; label: string; icon: IconName };
+// logo: the platform's own mark, on the right
+type NavItem = { href: string; label: string; icon: IconName; logo?: ProviderLogoName };
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -57,9 +59,9 @@ export default function StudioShell({
       // Only the platforms this account may use
       items: (
         [
-          { href: "/replicate", label: "Replicate", icon: "sparkles", platform: "replicate" },
-          { href: "/higgsfield", label: "Higgsfield", icon: "video", platform: "higgsfield" },
-          { href: "/elevenlabs", label: "ElevenLabs", icon: "audio", platform: "elevenlabs" },
+          { href: "/replicate", label: "Replicate", icon: "sparkles", platform: "replicate", logo: "replicate" },
+          { href: "/higgsfield", label: "Higgsfield", icon: "video", platform: "higgsfield", logo: "higgsfield" },
+          { href: "/elevenlabs", label: "ElevenLabs", icon: "audio", platform: "elevenlabs", logo: "elevenlabs" },
           { href: "/catalogue", label: "Catalogue", icon: "shirt", platform: "catalogue" },
         ] satisfies (NavItem & { platform: PlatformKey })[]
       ).filter((item) => canUsePlatform(currentUser, item.platform)),
@@ -167,7 +169,7 @@ export default function StudioShell({
                         className={cx(
                           "relative flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors rail-collapsed:justify-center rail-collapsed:px-0",
                           active
-                            ? "bg-accent-soft font-medium text-accent"
+                            ? "bg-brand/15 font-semibold text-fg ring-1 ring-inset ring-brand/45"
                             : "text-fg-muted hover:bg-raised hover:text-fg"
                         )}
                       >
@@ -175,13 +177,20 @@ export default function StudioShell({
                         {active && (
                           <span
                             aria-hidden
-                            className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-brand"
+                            className="absolute inset-y-1.5 left-0 w-1 rounded-full bg-brand"
                           />
                         )}
                         <Icon name={item.icon} size={17} />
                         <span className="rail-collapsed:sr-only">
                           {item.label}
                         </span>
+                        {"logo" in item && item.logo && (
+                          <ProviderLogo
+                            name={item.logo}
+                            size={16}
+                            className="ml-auto rail-collapsed:hidden"
+                          />
+                        )}
                       </Link>
                     </li>
                   );

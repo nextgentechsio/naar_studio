@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/auth";
 import { canSendNotifications } from "@/lib/auth/roles";
 import {
+  clearNotifications,
   listNotifications,
   markNotificationsRead,
   NotificationInputError,
@@ -20,6 +21,8 @@ export const runtime = "nodejs";
 //                               (super admin; to: "everyone"
 //                               or a list of user ids)
 // PATCH { read: ids | "all" } → 204 (marks them read)
+// PATCH { clear: ids | "all" } → 204 (clears them from
+//                               this user's bell only)
 // --------------------------------------------------
 
 export async function GET() {
@@ -58,19 +61,22 @@ export async function PATCH(request: Request) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
 
-  const body = ((await request.json().catch(() => null)) ?? {}) as { read?: unknown };
+  const body = ((await request.json().catch(() => null)) ?? {}) as { read?: unknown; clear?: unknown };
+  const clearing = body.clear !== undefined;
+  const value = clearing ? body.clear : body.read;
   const ids =
-    body.read === "all"
+    value === "all"
       ? undefined
-      : Array.isArray(body.read) && body.read.every((id) => typeof id === "string") && body.read.length <= 100
-        ? (body.read as string[])
+      : Array.isArray(value) && value.every((id) => typeof id === "string") && value.length <= 100
+        ? (value as string[])
         : null;
   if (ids === null) {
-    return NextResponse.json({ error: 'Send read: a list of ids, or "all"' }, { status: 400 });
+    return NextResponse.json({ error: 'Send read or clear: a list of ids, or "all"' }, { status: 400 });
   }
 
   try {
-    await markNotificationsRead(auth.user, ids);
+    if (clearing) await clearNotifications(auth.user, ids);
+    else await markNotificationsRead(auth.user, ids);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     console.error("Mark notifications read error:", error);

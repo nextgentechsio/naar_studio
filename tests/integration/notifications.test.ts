@@ -153,4 +153,39 @@ describe("notifications", () => {
     expect((await api(`/api/notifications/${id}`, { session: root, method: "DELETE" })).status).toBe(204);
     expect((await inbox(root)).notifications.some((item) => item.id === id)).toBe(false);
   });
+
+  it("each user can clear one from their own bell; others keep it", async () => {
+    const { data } = await send(root, { title: `Clear one ${Date.now()}` });
+    const id = (data.notification as Item).id;
+    const clear = (session: Session, json: unknown) => api("/api/notifications", { session, method: "PATCH", json });
+
+    expect((await clear(alice.session, { clear: "yes" })).status).toBe(400);
+    expect((await clear(alice.session, { clear: [id] })).status).toBe(204);
+
+    const box = await inbox(alice.session);
+    expect(box.notifications.some((item) => item.id === id)).toBe(false);
+    // Bob and the sender still have it
+    expect((await inbox(bob.session)).notifications.some((item) => item.id === id)).toBe(true);
+    expect((await inbox(root)).notifications.some((item) => item.id === id)).toBe(true);
+    // Clearing an unknown id is not an error
+    expect((await clear(alice.session, { clear: ["aaaaaaaaaaaaaaaaaaaaaaaa", "nope"] })).status).toBe(204);
+  });
+
+  it("clear all empties the user's bell; newer messages still arrive", async () => {
+    await send(root, { title: `Before clear ${Date.now()}` });
+    expect((await inbox(bob.session)).notifications.length).toBeGreaterThan(0);
+
+    expect((await api("/api/notifications", { session: bob.session, method: "PATCH", json: { clear: "all" } })).status).toBe(204);
+    expect(await inbox(bob.session)).toEqual({ notifications: [], unread: 0 });
+    // Only Bob's: Alice keeps hers
+    expect((await inbox(alice.session)).notifications.length).toBeGreaterThan(0);
+
+    // Make sure the next one is stamped after the clear
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const title = `After clear ${Date.now()}`;
+    await send(root, { title });
+    const box = await inbox(bob.session);
+    expect(box.notifications.map((item) => item.title)).toEqual([title]);
+    expect(box.unread).toBe(1);
+  });
 });

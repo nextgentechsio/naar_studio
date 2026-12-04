@@ -195,6 +195,29 @@ export default function Notifications() {
     }
   }
 
+  // Clears from this user's bell only: one, or all of them.
+  // Shown gone at once; put back if the server says no.
+  async function clear(ids: string[] | "all") {
+    const before = list;
+    const gone = (item: PublicNotification) => ids === "all" || ids.includes(item.id);
+    setList((current) => {
+      if (!current) return current;
+      const notifications = current.notifications.filter((item) => !gone(item));
+      return { notifications, unread: notifications.filter((item) => !item.read).length };
+    });
+    setToasts((current) => current.filter((item) => !gone(item)));
+    try {
+      await fetchJson("/api/notifications", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ clear: ids }),
+      });
+    } catch (error) {
+      setList(before);
+      window.alert(errorMessage(error, "Couldn't clear the notifications"));
+    }
+  }
+
   async function remove(item: PublicNotification) {
     if (!window.confirm(`Delete “${item.title}” for good?${item.recalled ? "" : " It also disappears for everyone it went to."}`)) return;
     try {
@@ -252,6 +275,18 @@ export default function Notifications() {
                 Notifications
                 {items.length > 0 && <span className="ml-2 text-xs font-normal text-fg-subtle">{items.length} recent</span>}
               </p>
+              <span className="flex items-center gap-1">
+              {items.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon="check"
+                  title="Clear all from your notifications (others keep theirs)"
+                  onClick={() => clear("all")}
+                >
+                  Clear all
+                </Button>
+              )}
               {canSend && (
                 <Button
                   size="sm"
@@ -263,6 +298,7 @@ export default function Notifications() {
                   {composing ? "Cancel" : "New message"}
                 </Button>
               )}
+              </span>
             </div>
 
             {/* Folded away until wanted, so the messages get
@@ -279,7 +315,7 @@ export default function Notifications() {
 
             <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto">
               {items.length === 0 && (
-                <li className="px-4 py-8 text-center text-sm text-fg-subtle">No notifications yet</li>
+                <li className="px-4 py-8 text-center text-sm text-fg-subtle">You&apos;re all caught up</li>
               )}
               {items.map((item) => (
                 <li key={item.id} className={cx("group flex gap-3 px-4 py-3", item.recalled && "opacity-60")}>
@@ -315,8 +351,18 @@ export default function Notifications() {
                       {!item.read && <span className="sr-only"> · unread</span>}
                     </p>
                   </div>
+                  <span className="flex shrink-0 flex-col gap-0.5 self-start">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      icon="close"
+                      aria-label={`Clear “${item.title}”`}
+                      title="Clear from your notifications"
+                      onClick={() => clear([item.id])}
+                      className="opacity-60 hover:opacity-100"
+                    />
                   {canSend && (
-                    <span className="flex shrink-0 flex-col gap-0.5 self-start">
+                    <>
                       {!item.recalled && (
                         <Button
                           size="sm"
@@ -337,8 +383,9 @@ export default function Notifications() {
                         onClick={() => remove(item)}
                         className="opacity-60 hover:opacity-100"
                       />
-                    </span>
+                    </>
                   )}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -51,6 +51,15 @@ type ReadDoc = {
   notificationId: string;
   userId: string;
   readAt: Date;
+  // Cleared from this user's bell (for them only)
+  clearedAt?: Date;
+};
+
+// "Clear all": everything up to then leaves this user's bell
+type ClearDoc = {
+  // The user's id
+  _id: string;
+  clearedAt: Date;
 };
 
 const globalForNotifications = globalThis as unknown as {
@@ -60,10 +69,12 @@ const globalForNotifications = globalThis as unknown as {
 async function collections(): Promise<{
   notifications: Collection<NotificationDoc>;
   reads: Collection<ReadDoc>;
+  clears: Collection<ClearDoc>;
 }> {
   const db = await getDb();
   const notifications = db.collection<NotificationDoc>("notifications");
   const reads = db.collection<ReadDoc>("notificationReads");
+  const clears = db.collection<ClearDoc>("notificationClears");
 
   if (!globalForNotifications.notificationIndexes) {
     globalForNotifications.notificationIndexes = Promise.all([
@@ -78,7 +89,7 @@ async function collections(): Promise<{
   }
   await globalForNotifications.notificationIndexes;
 
-  return { notifications, reads };
+  return { notifications, reads, clears };
 }
 
 export class NotificationInputError extends Error {}
@@ -145,6 +156,25 @@ function toPublic(doc: NotificationDoc, read: boolean, viewer: Viewer): PublicNo
   };
 }
 
+// What this user still has in their bell: visible to them,
+// newer than their last "Clear all", not cleared one by one
+async function inBell(viewer: Viewer) {
+  const { reads, clears } = await collections();
+  const [all, cleared] = await Promise.all([
+    clears.findOne({ _id: viewer.id }),
+    reads
+      .find({ userId: viewer.id, clearedAt: { $exists: true } }, { projection: { notificationId: 1 } })
+      .toArray(),
+  ]);
+  return {
+    ...visibleTo(viewer),
+    ...(all ? { createdAt: { $gt: all.clearedAt } } : {}),
+    ...(cleared.length
+      ? { _id: { $nin: cleared.filter((doc) => ObjectId.isValid(doc.notificationId)).map((doc) => new ObjectId(doc.notificationId)) } }
+      : {}),
+  };
+}
+
 // Recent messages, each marked read or not for this user
 export async function listNotifications(viewer: Viewer): Promise<{
   notifications: PublicNotification[];
@@ -152,7 +182,7 @@ export async function listNotifications(viewer: Viewer): Promise<{
 }> {
   const userId = viewer.id;
   const { notifications, reads } = await collections();
-  const docs = await notifications.find(visibleTo(viewer)).sort({ createdAt: -1 }).limit(LIST_LIMIT).toArray();
+  const docs = await notifications.find(await inBell(viewer)).sort({ createdAt: -1 }).limit(LIST_LIMIT).toArray();
   const ids = docs.map((doc) => doc._id.toHexString());
 
   const readIds = new Set(
@@ -238,6 +268,32 @@ export async function markNotificationsRead(viewer: Viewer, ids?: string[]): Pro
         },
       };
     }),
+    { ordered: false },
+  );
+}
+
+// Clears messages from this user's bell only (everyone
+// else keeps theirs): `ids`, or none given = all of them
+export async function clearNotifications(viewer: Viewer, ids?: string[]): Promise<void> {
+  const userId = viewer.id;
+  const { reads, clears } = await collections();
+  const now = new Date();
+
+  if (!ids) {
+    await clears.updateOne({ _id: userId }, { $set: { clearedAt: now } }, { upsert: true });
+    return;
+  }
+
+  const valid = ids.filter((id) => ObjectId.isValid(id));
+  if (!valid.length) return;
+  await reads.bulkWrite(
+    valid.map((id) => ({
+      updateOne: {
+        filter: { _id: `${id}:${userId}` },
+        update: { $set: { clearedAt: now }, $setOnInsert: { notificationId: id, userId, readAt: now } },
+        upsert: true,
+      },
+    })),
     { ordered: false },
   );
 }

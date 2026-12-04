@@ -22,13 +22,23 @@ export class ApiError extends Error {
   }
 }
 
+// fetch() itself failed: the server couldn't be reached
+// (offline, waking from sleep, the dev server restarting)
+function isNetworkError(error: unknown) {
+  return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
+}
+
 // Logs a failed request. Our API's own error responses are
-// expected (the page shows them) so they're warnings, which
-// the dev overlay doesn't pop up for; anything else (a
-// crash, a network failure) stays an error.
+// expected (the page shows them), and so is the server
+// being out of reach for a moment (background checks just
+// try again), so they're warnings, which the dev overlay
+// doesn't pop up for; anything else (a crash) stays an
+// error.
 export function logRequestError(error: unknown, context?: string) {
   if (error instanceof ApiError) {
     console.warn(`${context ? `${context}: ` : ""}${error.url} → ${error.status}: ${error.message}`);
+  } else if (isNetworkError(error)) {
+    console.warn(`${context ? `${context}: ` : ""}couldn't reach the server (${(error as Error).message})`);
   } else {
     console.error(context ?? "Request failed:", error);
   }

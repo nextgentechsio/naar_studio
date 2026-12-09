@@ -253,6 +253,9 @@ type MeteredPrice = {
   rates: Partial<Record<Resolution | "any", number>>;
   // Rate multiplier when input videos are given
   videoInputFactor?: number;
+  // Input video seconds at this share of the rate (output
+  // seconds stay at the full rate)
+  inputRate?: number;
   // Which seconds are billed
   billsOutput: boolean;
   billsInputVideos: boolean;
@@ -289,6 +292,18 @@ const SEEDANCE_2_0: MeteredPrice = {
 const WAN_3_0: MeteredPrice = {
   unit: "seconds",
   rates: { "480p": 0.05, "720p": 0.1, "1080p": 0.2 },
+  billsOutput: true,
+  billsInputVideos: true,
+};
+
+// Higgsfield's own rule (its estimate gives this, not a
+// price): output $0.068 / $0.14 / $0.28 a second at 480p /
+// 720p / 1080p; input video at 0.6× that. Output seconds
+// are the requested duration.
+const HAPPY_WAN_PRIME: MeteredPrice = {
+  unit: "seconds",
+  rates: { "480p": 0.068, "720p": 0.14, "1080p": 0.28 },
+  inputRate: 0.6,
   billsOutput: true,
   billsInputVideos: true,
 };
@@ -331,6 +346,11 @@ const METERED: Record<string, MeteredPrice> = {
     ...WAN_3_0,
     rates: { "480p": 0.068, "720p": 0.14, "1080p": 0.28 },
   },
+  "alibaba/happy-wan-prime/text-to-video": HAPPY_WAN_PRIME,
+  "alibaba/happy-wan-prime/image-to-video": HAPPY_WAN_PRIME,
+  "alibaba/happy-wan-prime/reference-to-video": HAPPY_WAN_PRIME,
+  "alibaba/happy-wan-prime/video-edit": HAPPY_WAN_PRIME,
+  "alibaba/happy-wan-prime/video-extend": HAPPY_WAN_PRIME,
   "higgsfield/genjutsu/motion-transfer/v1.0": GENJUTSU,
   "higgsfield/genjutsu/object-swap/v1.0": GENJUTSU,
   "higgsfield/genjutsu/restyle/v1.0": GENJUTSU,
@@ -415,7 +435,7 @@ export function meteredCostUsd(model: string, usage: HiggsfieldUsage): number | 
   let cost =
     price.unit === "tokens"
       ? (Math.ceil((usage.width * usage.height * (input + output) * 24) / 1024) * rate) / 1000
-      : (input + output) * rate;
+      : (input * (price.inputRate ?? 1) + output) * rate;
 
   if (price.extraImages) {
     cost += Math.max(0, usage.imageCount - price.extraImages.included) * price.extraImages.each;

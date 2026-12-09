@@ -69,6 +69,17 @@ describe("Higgsfield metered prices", () => {
     ).toBe(0.81);
   });
 
+  it("prices Happy Wan Prime per second, matching a real bill ($1.40 for 5s at 1080p)", () => {
+    const model = "alibaba/happy-wan-prime/image-to-video";
+    expect(higgsfieldPriceKind(model)).toBe("metered");
+    expect(meteredCostUsd(model, usage({ width: 1920, height: 1080, resolution: "1080p" }))).toBe(1.4);
+    expect(approxMeteredCostUsd(model, { duration: 5, resolution: "1080p" })).toBe(1.4);
+    // Input video at 0.6× the rate: 5s out + 4s in at 720p
+    expect(
+      meteredCostUsd("alibaba/happy-wan-prime/video-extend", usage({ inputVideoSeconds: [4] }))
+    ).toBe(0.7 + 0.336);
+  });
+
   it("reads the resolution from the video when the model has none", () => {
     expect(
       meteredCostUsd("alibaba/wan-3.0/text-to-video", usage({ resolution: "", width: 480, height: 854 }))

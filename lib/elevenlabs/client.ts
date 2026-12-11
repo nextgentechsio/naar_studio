@@ -46,10 +46,13 @@ export class ElevenLabsError extends Error {
   // The key itself is bad (not, say, out of credits,
   // which ElevenLabs also answers with 401)
   get keyRejected() {
-    return (this.status === 401 || this.status === 403) && !this.notKeyProblem;
+    return this.badKey || ((this.status === 401 || this.status === 403) && !this.notKeyProblem);
   }
 
   notKeyProblem = false;
+  // ElevenLabs said so in words, whatever the status (like
+  // "API key ID used as API key", a 400)
+  badKey = false;
 }
 
 // 401/403 reasons that aren't a bad key: shown as
@@ -95,6 +98,15 @@ async function errorFrom(response: Response): Promise<ElevenLabsError> {
       response.status,
       "ElevenLabs rejected the server's API key. An admin needs to update ELEVENLABS_API_KEY.",
     );
+  }
+
+  if (/api key/i.test(message)) {
+    const error = new ElevenLabsError(
+      response.status,
+      `ElevenLabs rejected the server's API key (${message.replace(/\.$/, "")}). An admin needs to update ELEVENLABS_API_KEY.`,
+    );
+    error.badKey = true;
+    return error;
   }
 
   return new ElevenLabsError(response.status, message || `ElevenLabs couldn't make this (${response.status}).`);

@@ -669,6 +669,16 @@ export async function startFakeReplicate() {
           detail: { status: "quota_exceeded", message: "You have 21 credits remaining, while 40 credits are required for this request." },
         });
       }
+      // The key's ID sent instead of the key: a 400, said
+      // in words only
+      if (/keyidonly/i.test(text)) {
+        return send(400, {
+          detail: {
+            status: "invalid_request",
+            message: "API key ID used as API key - only valid API keys can be used. API keys start with 'sk_' and are shown when the key is created or rotated.",
+          },
+        });
+      }
       if (/moderated/i.test(text)) {
         return send(400, { detail: { status: "content_moderated", message: "This request was blocked by moderation." } });
       }

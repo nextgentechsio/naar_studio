@@ -182,6 +182,15 @@ describe("ElevenLabs", () => {
     expect(await (await db()).collection("expenses").findOne({ _id: id as never })).toBeNull();
   });
 
+  it("says the key is wrong when the key's ID was set instead of the key", async () => {
+    const { id, done } = await run("tts/eleven_flash_v2_5", { prompt: "keyidonly", voice_id: "voice-adam" });
+    expect(done.data.status).toBe("failed");
+    expect(done.data.error).toContain("rejected the server's API key");
+    expect(done.data.error).toContain("API key ID used as API key");
+    expect(done.data.error).toContain("ELEVENLABS_API_KEY");
+    expect(await (await db()).collection("expenses").findOne({ _id: id as never })).toBeNull();
+  });
+
   it("refuses bad requests before calling ElevenLabs", async () => {
     const before = (await replicateRequests()).filter((request) => request.path.startsWith("/el/") && request.method === "POST").length;
 

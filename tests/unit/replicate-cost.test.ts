@@ -72,6 +72,16 @@ describe("calculateReplicateCost", () => {
     expect(cost(MODEL_IDS.NANO_BANANA_2, { resolution: "2K" })).toBe(0.101);
   });
 
+  it("prices Nano Banana 3 by resolution, up to 8K", () => {
+    expect(cost(MODEL_IDS.NANO_BANANA_3)).toBe(0.0336);
+    expect(cost(MODEL_IDS.NANO_BANANA_3, { resolution: "1K" })).toBe(0.0336);
+    expect(cost(MODEL_IDS.NANO_BANANA_3, { resolution: "2K" })).toBe(0.0504);
+    expect(cost(MODEL_IDS.NANO_BANANA_3, { resolution: "4K" })).toBe(0.1134);
+    expect(cost(MODEL_IDS.NANO_BANANA_3, { resolution: "8K" })).toBe(0.3402);
+    // Transparency and thinking level don't change it
+    expect(cost(MODEL_IDS.NANO_BANANA_3, { resolution: "2K", transparent_background: true, thinking_level: "minimal" })).toBe(0.0504);
+  });
+
   it("prices lipsync-2-pro by seconds of video made", () => {
     const run = (seconds: unknown) =>
       calculateReplicateCost(MODEL_IDS.LIPSYNC_2_PRO, ok({}, { metrics: { video_output_duration_seconds: seconds } }));

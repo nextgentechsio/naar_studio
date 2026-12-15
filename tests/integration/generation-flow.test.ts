@@ -85,6 +85,20 @@ describe("generate → poll → expense", () => {
     expect(saved?.localOutputUrl).toBe(`/api/generations/${id}/output`);
   });
 
+  it("bills Nano Banana 3 at its resolution's price (8K)", async () => {
+    const id = await startGeneration(user.session, project.name, "google/nano-banana-3", {
+      prompt: "a lighthouse",
+      resolution: "8K",
+      transparent_background: true,
+    });
+    await setPrediction(id, { status: "succeeded", output: [fakeOutputUrl()] });
+
+    expect((await poll(user.session, id)).data.costUsd).toBe(0.3402);
+    const expenses = await expensesFor(id);
+    expect(expenses).toHaveLength(1);
+    expect(expenses[0]).toMatchObject({ amountUsd: 0.3402, model: "google/nano-banana-3" });
+  });
+
   it("serves the saved output to its owner and managers only", async () => {
     const id = await startGeneration(user.session, project.name);
     await setPrediction(id, { status: "succeeded", output: [fakeOutputUrl()] });

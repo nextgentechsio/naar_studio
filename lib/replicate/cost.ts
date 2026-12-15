@@ -35,6 +35,9 @@ export const MODEL_IDS = {
   NANO_BANANA_21:
     "google/nano-banana-2.1",
 
+  NANO_BANANA_3:
+    "google/nano-banana-3",
+
   LIPSYNC_2_PRO:
     "sync/lipsync-2-pro",
 
@@ -525,6 +528,40 @@ function computeReplicateCost(
         "1K"
       );
 
+    if (resolution.includes("4k")) return 0.1134;
+    if (resolution.includes("2k")) return 0.0504;
+    return 0.0336;
+  }
+
+
+/* =========================================================
+   2d. GOOGLE NANO BANANA 3
+========================================================= */
+
+  if (
+    normalizedModel ===
+    MODEL_IDS.NANO_BANANA_3
+  ) {
+
+    /*
+      Replicate's billing config for the model
+      (15 Dec 2026), per output image, by target
+      resolution only (transparency and thinking
+      level don't change it):
+
+      1K = $0.0336 (the default)
+      2K = $0.0504
+      4K = $0.1134
+      8K = $0.3402
+    */
+
+    const resolution =
+      getResolution(
+        input,
+        "1K"
+      );
+
+    if (resolution.includes("8k")) return 0.3402;
     if (resolution.includes("4k")) return 0.1134;
     if (resolution.includes("2k")) return 0.0504;
     return 0.0336;

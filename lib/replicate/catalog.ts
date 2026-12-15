@@ -48,6 +48,14 @@ export const MODEL_CATALOG: CatalogModel[] = [
     priceHint: "$0.15–$0.30 / image",
   },
   {
+    id: MODEL_IDS.NANO_BANANA_3,
+    label: "Nano Banana 3",
+    vendor: "Google",
+    kind: "image",
+    summary: "Newest: transparent backgrounds, up to 8K",
+    priceHint: "$0.034–$0.34 / image",
+  },
+  {
     id: MODEL_IDS.GPT_IMAGE_25_SUNBURST,
     label: "GPT Image 2.5",
     vendor: "OpenAI",

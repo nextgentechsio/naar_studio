@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useGenerate } from "@/app/(studio)/_generate/GenerateProvider";
 import { useStudio } from "@/app/(studio)/_components/StudioProvider";
 import { useApiData } from "@/app/(studio)/_components/useApiData";
@@ -26,7 +27,8 @@ import {
   Spinner,
   textareaClass,
 } from "@/app/components/ui/primitives";
-import { errorMessage, fetchJson } from "@/lib/client/http";
+import { errorMessage, fetchJson, logRequestError } from "@/lib/client/http";
+import { fetchActiveProjects, fetchGeneration } from "@/lib/client/data";
 import {
   downloadOutput,
   getOutputType,
@@ -126,6 +128,7 @@ export default function GenerateView() {
     finishedAt,
     error,
     setError,
+    openRun,
     generate,
     cancel,
     canceling,
@@ -170,6 +173,89 @@ export default function GenerateView() {
       });
     }
   }, [runId]);
+
+  // ---------- The run's link (?run=<id>) ----------
+  // Opening /replicate?run=<id> (or /higgsfield, /elevenlabs)
+  // puts that run's project, model and settings back in
+  // the form and shows its result, on any device. The
+  // address follows the run on screen, so it can be
+  // bookmarked or copied straight from the address bar.
+
+  const router = useRouter();
+  // Until the linked run is in, the address keeps it
+  const openingRun = useRef(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("run");
+    // Already on screen (e.g. back from another page)
+    if (!id || id === runId) return;
+
+    openingRun.current = true;
+    let cancelled = false;
+
+    Promise.all([fetchGeneration(id), fetchActiveProjects()])
+      .then(([detail, active]) => {
+        if (cancelled) return;
+        const runProvider = detail.provider ?? "replicate";
+
+        // A link to another platform's run: its own page
+        if (runProvider !== provider) {
+          if (["replicate", "higgsfield", "elevenlabs"].includes(runProvider)) {
+            router.replace(`/${runProvider}?run=${encodeURIComponent(id)}`);
+          } else {
+            setError("This run was made outside the Generate pages, so it can't be opened here. Find it in History.");
+          }
+          return;
+        }
+
+        const projectActive = active.some((item) => item.name === detail.project);
+        openRun(detail, projectActive ? detail.project : "");
+
+        if (!projectActive) {
+          setError(`"${detail.project}" is archived or renamed. Choose a project to run this again.`);
+        } else if (detail.outputExpired) {
+          setError("This run's saved output was deleted after the retention period. Its settings are filled in to run it again.");
+        }
+      })
+      .catch((err) => {
+        logRequestError(err);
+        if (!cancelled) {
+          setError("This run's link couldn't be opened: the run may have been deleted, or it isn't yours to see.");
+        }
+      })
+      .finally(() => {
+        openingRun.current = false;
+      });
+
+    return () => {
+      cancelled = true;
+      openingRun.current = false;
+    };
+    // Once, when the page opens with a link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The address names the run on screen (or none)
+  useEffect(() => {
+    if (openingRun.current) return;
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get("run") ?? undefined) === runId) return;
+    if (runId) url.searchParams.set("run", runId);
+    else url.searchParams.delete("run");
+    window.history.replaceState(window.history.state, "", url);
+  }, [runId]);
+
+  async function copyRunLink() {
+    if (!runId) return;
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/${provider}?run=${encodeURIComponent(runId)}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setError("Couldn't copy the link. Copy it from the address bar instead.");
+    }
+  }
 
   // ---------- Provider ----------
   // Same page for every platform; only the model list,
@@ -1073,6 +1159,17 @@ export default function GenerateView() {
                 >
                   {status}
                 </Badge>
+              )}
+              {runId && (
+                <button
+                  type="button"
+                  onClick={copyRunLink}
+                  title="A link that opens this run with the same settings, to reuse later or share"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-fg-subtle transition-colors hover:bg-raised hover:text-fg"
+                >
+                  <Icon name={linkCopied ? "check" : "link"} size={14} />
+                  {linkCopied ? "Copied" : "Copy link"}
+                </button>
               )}
             </div>
 

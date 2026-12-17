@@ -80,6 +80,7 @@ export default function GenerationDrawer({
   // The output open full screen
   const [viewing, setViewing] = useState<MediaPreview | null>(null);
   const [canceling, setCanceling] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   // "Run again" goes back to the provider that ran it
   const stores = {
     replicate: useGenerateStore("replicate"),
@@ -155,6 +156,19 @@ export default function GenerationDrawer({
     }
 
     router.push(`/${provider}`);
+  }
+
+  // The run's link: opens Generate with its settings and
+  // result, for reuse later or to share
+  async function copyLink() {
+    const provider = generation?.provider ?? "replicate";
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/${provider}?run=${encodeURIComponent(id)}`);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+    } catch {
+      setNotice("Couldn't copy the link.");
+    }
   }
 
   function download() {
@@ -363,6 +377,16 @@ export default function GenerationDrawer({
                 >
                   Run again
                 </Button>
+                )}
+
+                {(generation.provider ?? "replicate") in stores && (
+                  <Button
+                    icon={linkCopied ? "check" : "link"}
+                    onClick={copyLink}
+                    title="A link that opens this run in Generate with the same settings, to reuse later or share"
+                  >
+                    {linkCopied ? "Copied" : "Copy link"}
+                  </Button>
                 )}
 
                 {generation.outputUrl && (

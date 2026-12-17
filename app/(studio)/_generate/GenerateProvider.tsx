@@ -14,7 +14,7 @@ import {
   type Schema,
 } from "@/app/(studio)/_generate/fields";
 import { errorMessage, fetchJson, logRequestError } from "@/lib/client/http";
-import { cancelGeneration } from "@/lib/client/data";
+import { cancelGeneration, type GenerationDetail } from "@/lib/client/data";
 import { currentElements } from "@/lib/client/elements";
 import { uploadToLibrary } from "@/lib/client/library";
 import { checkVideo, cropVideoAt, fitVideoAt, resizeVideo } from "@/lib/client/resize-video";
@@ -209,6 +209,11 @@ type GenerateContextValue = {
   // "Run again" from History: same project, model and
   // settings, ready to tweak and run
   loadDraft: (draft: Draft) => void;
+  // A run's link (?run=<id>): its project, model and
+  // settings in the form, and its result in the output.
+  // project: the run's project, or blank when it's no
+  // longer active.
+  openRun: (detail: GenerationDetail, project: string) => void;
   catalogFilter: ModelKind | "all";
   setCatalogFilter: (filter: ModelKind | "all") => void;
   showOtherModels: boolean;
@@ -332,6 +337,8 @@ export function GenerateProvider({
   // Bumped on every run: an older run's polling stops and
   // can't touch the newer result or error
   const runRef = useRef(0);
+  // Numbers each model-settings load (see chooseModel)
+  const schemaLoadRef = useRef(0);
   // Cropped copies already uploaded, by "<image url>|<ratio>",
   // so running again doesn't upload them again
   const croppedRef = useRef(new Map<string, string>());
@@ -425,12 +432,17 @@ export function GenerateProvider({
       }
 
       setSchemaLoading(true);
+      // Only the latest load counts: choosing the same model
+      // twice (a kept form, then a run's link) must not let
+      // the first answer put back the first one's settings
+      const load = ++schemaLoadRef.current;
+      const current = () => latestModelRef.current === id && schemaLoadRef.current === load;
 
       fetchJson<{ inputSchema?: Schema }>(
         `${endpoints.schema}?model=${encodeURIComponent(id)}`
       )
         .then((data) => {
-          if (latestModelRef.current !== id) return;
+          if (!current()) return;
 
           const modelSchema = data.inputSchema ?? {};
 
@@ -445,7 +457,7 @@ export function GenerateProvider({
           setInputs({ ...schemaDefaults(id, modelSchema), ...preset });
         })
         .catch((err) => {
-          if (latestModelRef.current !== id) return;
+          if (!current()) return;
 
           logRequestError(err);
           setSchema({});
@@ -455,7 +467,7 @@ export function GenerateProvider({
           setError(errorMessage(err, "Unable to load model settings."));
         })
         .finally(() => {
-          if (latestModelRef.current === id) setSchemaLoading(false);
+          if (current()) setSchemaLoading(false);
         });
     },
     [clearPreviews, endpoints]
@@ -960,6 +972,40 @@ export function GenerateProvider({
   }, [project, model, schema, inputs, pollPrediction, endpoints, provider]);
 
   // --------------------------------------------------
+  // OPEN A RUN BY ITS LINK
+  //
+  // From our own record, not the platform: a finished run
+  // shows its saved output and recorded cost at once. One
+  // still going is followed like a fresh run.
+  // --------------------------------------------------
+
+  const openRun = useCallback(
+    (detail: GenerationDetail, runProject: string) => {
+      // The form kept from last time mustn't replace it
+      restoredRef.current = savedKey;
+      // Also starts a new run number and empties the output
+      loadDraft({ project: runProject, model: detail.model, inputs: detail.inputs });
+      const run = runRef.current;
+      const finished = ["succeeded", "failed", "canceled"].includes(detail.status);
+
+      setResult({
+        prediction: {
+          id: detail.id,
+          status: finished ? detail.status : "starting",
+          output: finished ? (detail.outputUrl ?? detail.replicateOutputUrl) : null,
+          error: detail.error,
+          ...(detail.predictTime !== null && { metrics: { predict_time: detail.predictTime } }),
+        },
+        costUsd: detail.costUsd,
+        inputs: detail.inputs,
+      });
+
+      if (!finished) pollPrediction(detail.id, run);
+    },
+    [savedKey, loadDraft, pollPrediction]
+  );
+
+  // --------------------------------------------------
   // CANCEL (lib/generation-cancel.ts)
   // --------------------------------------------------
 
@@ -998,6 +1044,7 @@ export function GenerateProvider({
     model,
     chooseModel,
     loadDraft,
+    openRun,
     catalogFilter,
     setCatalogFilter,
     showOtherModels,

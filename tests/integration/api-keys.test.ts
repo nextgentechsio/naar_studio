@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { EXAMPLES } from "@/lib/api-keys/guide";
 import { api, baseUrl, closeDb, createProject, createUser, db, fakeOutputUrl, loginRoot, replicateUrl, setPrediction, type Session } from "./helpers";
 
 // --------------------------------------------------
@@ -387,6 +388,16 @@ describe("the other platforms and uploads", () => {
 
     const bad = await v1(secret, "/generations", { json: { platform: "elevenlabs", model: "tts/eleven_multilingual_v2", input: { prompt: "" } } });
     expect(bad.status).toBe(400);
+  });
+
+  it("accepts the guide's example for every platform", async () => {
+    for (const { platform, model, input } of Object.values(EXAMPLES)) {
+      const started = await v1(secret, "/generations", { json: { platform, model, input } });
+      expect(started.status, `${platform}: ${JSON.stringify(started.data)}`).toBe(202);
+      expect(started.data).toMatchObject({ platform, model });
+      // Nothing left running for the other tests
+      await v1(secret, `/generations/${started.data.id}/cancel`, { method: "POST" });
+    }
   });
 
   it("lists each platform's models and schemas", async () => {

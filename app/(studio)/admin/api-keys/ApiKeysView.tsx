@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useStudio } from "@/app/(studio)/_components/StudioProvider";
 import { Icon } from "@/app/components/ui/Icon";
-import { Alert, Badge, Button, cx, EmptyState, formatCost, PageHeader } from "@/app/components/ui/primitives";
+import { Alert, Badge, Button, buttonClass, cx, EmptyState, formatCost, PageHeader } from "@/app/components/ui/primitives";
 import { apiKeyStatus, capState, type PublicApiKey } from "@/lib/api-keys/shared";
 import { fetchApiKeys, revokeApiKey, rotateApiKey } from "@/lib/client/api-keys";
 import { formatDateTime } from "@/lib/client/format";
 import { errorMessage } from "@/lib/client/http";
 import ApiKeyDialog from "./ApiKeyDialog";
+import KeyGuideDialog from "./KeyGuide";
 import SecretDialog from "./SecretDialog";
 
 // --------------------------------------------------
@@ -27,6 +29,8 @@ export default function ApiKeysView() {
   // undefined: closed; null: new
   const [editing, setEditing] = useState<PublicApiKey | null | undefined>(undefined);
   const [secret, setSecret] = useState<{ key: PublicApiKey; secret: string; rotated: boolean } | null>(null);
+  // "How to use" for an existing key
+  const [guideFor, setGuideFor] = useState<PublicApiKey | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ id: string; action: "revoke" | "rotate" } | null>(null);
 
@@ -76,9 +80,14 @@ export default function ApiKeysView() {
         title="API keys"
         description="Keys for scripts, apps and clients' systems to generate through the Naar Studio API. Each key acts as one account and bills one of its projects; every run and its cost is tracked to the key."
         actions={
-          <Button variant="primary" icon="key" onClick={() => setEditing(null)}>
-            New key
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/developers" className={buttonClass()}>
+              API guide
+            </Link>
+            <Button variant="primary" icon="key" onClick={() => setEditing(null)}>
+              New key
+            </Button>
+          </div>
         }
       />
 
@@ -130,6 +139,9 @@ export default function ApiKeysView() {
                     <span className="text-xs text-fg-subtle">Revoked {formatDateTime(key.revokedAt!)}</span>
                   ) : (
                     <>
+                      <Button size="sm" icon="info" onClick={() => setGuideFor(key)}>
+                        How to use
+                      </Button>
                       <Button size="sm" icon="edit" onClick={() => setEditing(key)}>
                         Edit
                       </Button>
@@ -159,6 +171,8 @@ export default function ApiKeysView() {
           onClose={() => setEditing(undefined)}
         />
       )}
+      {guideFor && <KeyGuideDialog apiKey={guideFor} onClose={() => setGuideFor(null)} />}
+
       {secret && <SecretDialog apiKey={secret.key} secret={secret.secret} rotated={secret.rotated} onClose={() => setSecret(null)} />}
     </div>
   );

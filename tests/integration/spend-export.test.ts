@@ -99,6 +99,31 @@ describe("spend export", () => {
     ]);
   });
 
+  it("puts everything together: each project by platform, model and user, with totals", async () => {
+    const response = await download(admin.session, `by=breakdown&user=${bob.id}`);
+    expect(response.headers.get("content-disposition")).toContain("naar-studio-spend-breakdown-all-time.csv");
+    expect(rows(response.data.raw)).toEqual([
+      "project,platform,model,user,runs,unpriced_runs,amount_usd",
+      `Alpha,Higgsfield,kwaivgi/kling-v3,${bob.username},1,0,4.0000`,
+      "Alpha total,,,,1,0,4.0000",
+      `"'=HYPERLINK(""x"")",Higgsfield,kwaivgi/kling-v3,${bob.username},1,1,0.0000`,
+      `"'=HYPERLINK(""x"") total",,,,1,1,0.0000`,
+      "Grand total,,,,2,1,4.0000",
+    ]);
+
+    // Several platforms, models and users under one project
+    const alpha = rows((await download(admin.session, `by=breakdown&project=${projectA}`)).data.raw);
+    expect(alpha.slice(1)).toEqual([
+      `Alpha,Higgsfield,kwaivgi/kling-v3,${bob.username},1,0,4.0000`,
+      `Alpha,Replicate,google/nano-banana,${alice.username},2,0,2.0000`,
+      "Alpha total,,,,3,0,6.0000",
+      "Grand total,,,,3,0,6.0000",
+    ]);
+
+    // Nothing matched: just the header
+    expect(rows((await download(admin.session, "by=breakdown&project=nope")).data.raw)).toHaveLength(1);
+  });
+
   it("marks unpriced runs and leaves their amount empty", async () => {
     const entries = rows((await download(admin.session, `by=entries&project=${projectB}&user=${bob.id}`)).data.raw);
     expect(entries).toHaveLength(2);

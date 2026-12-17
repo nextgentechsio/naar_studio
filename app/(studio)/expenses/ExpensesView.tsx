@@ -102,6 +102,7 @@ function periodLabel(query: ExpenseQuery) {
 }
 
 const DOWNLOADS: [string, string][] = [
+  ["breakdown", "Full breakdown"],
   ["project", "By project"],
   ["user", "By user"],
   ["model", "By model"],
@@ -128,13 +129,19 @@ function DownloadBar({ query }: { query: ExpenseQuery }) {
         </span>
         <div>
           <p className="text-sm font-semibold text-fg">Download spend</p>
-          <p className="text-xs text-fg-subtle">CSV for Excel or Sheets, using the filters above</p>
+          <p className="text-xs text-fg-subtle">Full breakdown: each project by platform, model and user. CSV, using the filters above</p>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-2">
         {DOWNLOADS.map(([by, label]) => (
-          <a key={by} href={href(by)} download className={buttonClass("secondary", "sm")}>
+          <a
+            key={by}
+            href={href(by)}
+            download
+            // Full breakdown: everything in one file
+            className={buttonClass(by === "breakdown" ? "primary" : "secondary", "sm")}
+          >
             {label}
           </a>
         ))}

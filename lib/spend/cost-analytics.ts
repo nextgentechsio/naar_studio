@@ -1,15 +1,14 @@
 import type { Filter } from "mongodb";
 import {
   dimensionFilter,
-  ensureBackfilled,
   groupStages,
   readGroups,
   readTotal,
+  refreshLedgerInBackground,
   totalStages,
   type SpendGroup,
   type SpendTotal,
 } from "@/lib/spend/expenses";
-import { ensureHiggsfieldCostsSynced } from "@/lib/spend/higgsfield-billing";
 import {
   expensesCollection,
   generationsCollection,
@@ -112,13 +111,17 @@ export async function getCostAnalytics(
   actor: StoredUser,
   query: AnalyticsQuery
 ): Promise<CostAnalytics> {
-  await ensureBackfilled();
-  // After the backfill, so every billed run has an entry to correct
-  await ensureHiggsfieldCostsSynced();
+  refreshLedgerInBackground();
 
   const isManager = canManageUsers(actor);
   const scope = dimensionFilter(actor, { provider: query.provider });
   const length = query.to.getTime() - query.from.getTime();
+
+  // Run outcomes come from another collection: load them alongside
+  const outcomesPromise = runOutcomes(actor, query);
+  // Settled even if the totals fail first, so a rejection
+  // is never left unhandled
+  outcomesPromise.catch(() => {});
 
   const [result] = await (await expensesCollection())
     .aggregate([
@@ -216,7 +219,7 @@ export async function getCostAnalytics(
   const topRows = (result?.topRuns ?? []) as ExpenseDoc[];
 
   const [outcomes, names] = await Promise.all([
-    runOutcomes(actor, query),
+    outcomesPromise,
     currentNames(
       [...byProject.map((group) => group.id), ...topRows.map((row) => row.projectId)],
       [...byUser.map((group) => group.id), ...topRows.map((row) => row.userId)]

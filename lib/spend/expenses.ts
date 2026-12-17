@@ -12,6 +12,7 @@ import { canManageUsers } from "@/lib/auth/roles";
 import { currentNames } from "@/lib/names";
 import type { StoredUser } from "@/lib/auth/users";
 import { ensureHiggsfieldCostsSynced } from "@/lib/spend/higgsfield-billing";
+import { after as afterResponse } from "next/server";
 
 // --------------------------------------------------
 // EXPENSE LEDGER (MongoDB "expenses")
@@ -190,6 +191,30 @@ export async function ensureBackfilled() {
   await globalForBackfill.expenseBackfillPromise;
 }
 
+// Keeps the ledger complete and Higgsfield's billed costs
+// current without holding up a report: both run once the
+// response has gone (the backfill scans every run, and
+// the sync calls Higgsfield). A report shows what the
+// ledger holds now; the next one sees the corrections.
+export function refreshLedgerInBackground() {
+  const refresh = async () => {
+    try {
+      await ensureBackfilled();
+      // After the backfill, so every billed run has an entry to correct
+      await ensureHiggsfieldCostsSynced();
+    } catch (error) {
+      console.error("Expense ledger refresh failed:", error);
+    }
+  };
+
+  try {
+    afterResponse(refresh);
+  } catch {
+    // Outside a request (scripts, tests): just start it
+    void refresh();
+  }
+}
+
 // --------------------------------------------------
 // READ
 // --------------------------------------------------
@@ -351,9 +376,7 @@ export async function getExpenseReport(
   entryLimit = EXPENSE_PAGE_SIZE,
   filters: ExpenseFilters = {}
 ): Promise<ExpenseReport> {
-  await ensureBackfilled();
-  // After the backfill, so every billed run has an entry to correct
-  await ensureHiggsfieldCostsSynced();
+  refreshLedgerInBackground();
 
   const isManager = canManageUsers(actor);
   const scope = dimensionFilter(actor, {});
@@ -361,6 +384,15 @@ export async function getExpenseReport(
   const dates = dateFilter(filters);
 
   const expenses = await expensesCollection();
+
+  // The first page of entries loads alongside the totals
+  const pagePromise =
+    entryLimit > 0
+      ? listExpenses(actor, { limit: entryLimit, filters })
+      : Promise.resolve<ExpensePage>({ entries: [], nextCursor: null });
+  // Settled even if the totals fail first, so a rejection
+  // is never left unhandled
+  pagePromise.catch(() => {});
 
   // One pass over the viewer's entries
   const [result] = await expenses
@@ -411,9 +443,7 @@ export async function getExpenseReport(
   const optionUsers = readOptions(result?.optionUsers);
 
   const [page, names] = await Promise.all([
-    entryLimit > 0
-      ? listExpenses(actor, { limit: entryLimit, filters })
-      : { entries: [], nextCursor: null },
+    pagePromise,
     // Show today's names after a rename
     currentNames(
       [...byProject, ...optionProjects].map((group) => group.id),

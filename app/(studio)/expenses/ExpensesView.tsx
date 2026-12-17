@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { useStudio } from "@/app/(studio)/_components/StudioProvider";
 import { useApiData } from "@/app/(studio)/_components/useApiData";
 import { Icon } from "@/app/components/ui/Icon";
-import { Alert, Button, cx, formatCost } from "@/app/components/ui/primitives";
-import { fetchExpenseReport, fetchExpensesPage, readPlatform } from "@/lib/client/data";
+import { Alert, Button, buttonClass, cx, formatCost } from "@/app/components/ui/primitives";
+import { fetchExpenseReport, fetchExpensesPage, readPlatform, type ExpenseQuery } from "@/lib/client/data";
 import type { SpendGroup, SpendTotal } from "@/lib/spend/expenses";
 import { canManageUsers } from "@/lib/auth/roles";
 import ExpenseFilters, {
@@ -82,6 +82,63 @@ function GroupTable({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+// Local YYYY-MM-DD, for file names
+function localDay(date: Date) {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// The period a download covers, e.g. "2026-12-01_to_2026-12-17"
+function periodLabel(query: ExpenseQuery) {
+  if (!query.from && !query.to) return "all-time";
+  const from = query.from ? localDay(new Date(query.from)) : "start";
+  // `to` is exclusive: the day before it is the last one
+  const to = localDay(query.to ? new Date(new Date(query.to).getTime() - 1) : new Date());
+  return from === to ? from : `${from}_to_${to}`;
+}
+
+const DOWNLOADS: [string, string][] = [
+  ["project", "By project"],
+  ["user", "By user"],
+  ["model", "By model"],
+  ["entries", "Every entry"],
+];
+
+// Admins: the spend on screen as CSV files, following
+// the filters (date range included)
+function DownloadBar({ query }: { query: ExpenseQuery }) {
+  const href = (by: string) => {
+    const params = new URLSearchParams(
+      Object.entries(query).filter((entry): entry is [string, string] => Boolean(entry[1]))
+    );
+    params.set("by", by);
+    params.set("label", periodLabel(query));
+    return `/api/expenses/export?${params}`;
+  };
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-3.5">
+      <div className="flex items-center gap-3">
+        <span className="flex size-9 items-center justify-center rounded-lg bg-accent-soft text-accent">
+          <Icon name="download" size={18} />
+        </span>
+        <div>
+          <p className="text-sm font-semibold text-fg">Download spend</p>
+          <p className="text-xs text-fg-subtle">CSV for Excel or Sheets, using the filters above</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {DOWNLOADS.map(([by, label]) => (
+          <a key={by} href={href(by)} download className={buttonClass("secondary", "sm")}>
+            {label}
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
@@ -263,6 +320,8 @@ export default function ExpensesView() {
         onChange={changeFilters}
         onClear={clearFilters}
       />
+
+      {isManagerView && <DownloadBar query={query} />}
 
       {error && <Alert>{error}</Alert>}
 

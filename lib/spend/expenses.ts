@@ -350,7 +350,7 @@ export function dimensionFilter(
   return filter;
 }
 
-function dateFilter(filters: ExpenseFilters): Filter<ExpenseDoc> {
+export function dateFilter(filters: ExpenseFilters): Filter<ExpenseDoc> {
   if (!filters.from && !filters.to) return {};
 
   return {

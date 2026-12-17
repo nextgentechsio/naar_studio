@@ -1,4 +1,5 @@
 import type { ExpenseDoc } from "@/lib/db/mongodb";
+import { csvCell } from "@/lib/csv";
 import { expensesCollection } from "@/lib/db/mongodb";
 import type { ApiKeyDoc } from "./db";
 import { capState, isMonthKey, monthKey, monthRange } from "./shared";
@@ -269,13 +270,6 @@ export async function billingMonths(key: ApiKeyDoc, count: number, now = new Dat
 // A cell that a spreadsheet could read as a formula is
 // prefixed with ' (project and model names are typed by
 // people)
-function csvCell(value: string | number | null): string {
-  if (value === null) return "";
-  let text = String(value);
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
 export function statementCsv(charges: ApiCharge[]): string {
   const header = ["incurred_at", "charge_id", "generation_id", "platform", "model", "project_id", "project", "amount_usd", "priced", "pricing_source"];
   const lines = charges.map((charge) =>

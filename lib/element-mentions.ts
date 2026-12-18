@@ -28,7 +28,7 @@ export type Element = {
 // first other character
 export const ELEMENT_NAME = /^[\p{L}\p{N}_-]{1,40}$/u;
 
-export const MAX_ELEMENT_IMAGES = 7;
+export const MAX_ELEMENT_IMAGES = 15;
 export const MAX_ELEMENT_VIDEOS = 3;
 export const MAX_ELEMENT_AUDIOS = 3;
 

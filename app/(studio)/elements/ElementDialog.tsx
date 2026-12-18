@@ -249,7 +249,7 @@ export default function ElementDialog({
             <Icon name="image" size={22} />
           </span>
           <span className="mt-4 text-sm font-medium text-fg">
-            {dragging ? "Drop to upload" : "Add 1–7 images of it"}
+            {dragging ? "Drop to upload" : `Add 1–${MAX_ELEMENT_IMAGES} images of it`}
           </span>
           <span className="mt-1 text-xs text-fg-subtle">Upload, pick from your library or results, or drag & drop</span>
         </button>

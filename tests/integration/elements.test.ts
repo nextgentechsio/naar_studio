@@ -80,7 +80,15 @@ describe("elements", () => {
     expect((await create({ name: "x".repeat(41) })).status).toBe(400);
     expect((await create({ description: "x".repeat(501) })).status).toBe(400);
     expect((await create({ images: [] })).status).toBe(400);
-    expect((await create({ images: Array.from({ length: 8 }, (_, i) => `${image}?${i}`) })).status).toBe(400);
+    // Up to 15 images
+    const many: string[] = [];
+    for (let i = 0; i < 16; i++) many.push(await libraryImage(alice, `many-${i}.png`));
+    const full = await create({ name: "full", images: many.slice(0, 15) });
+    expect(full.status).toBe(201);
+    expect((full.data.element as { images: string[] }).images).toEqual(many.slice(0, 15));
+    const over = await create({ name: "over", images: many });
+    expect(over.status).toBe(400);
+    expect(over.data.error).toBe("Up to 15 images");
     // Only the user's own library images
     expect((await create({ images: [bobs] })).status).toBe(400);
     expect((await create({ images: [video] })).status).toBe(400);

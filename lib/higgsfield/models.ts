@@ -262,6 +262,9 @@ type MeteredPrice = {
   rates: Partial<Record<Resolution | "any", number>>;
   // Rate multiplier when input videos are given
   videoInputFactor?: number;
+  // The rate with sound (on unless "sound" is "off"), any
+  // resolution
+  soundRate?: number;
   // Input video seconds at this share of the rate (output
   // seconds stay at the full rate)
   inputRate?: number;
@@ -317,6 +320,16 @@ const HAPPY_WAN_PRIME: MeteredPrice = {
   billsInputVideos: true,
 };
 
+// Always 1080p. Higgsfield's estimate only describes these
+// rates; $0.333 billed for a 5 s run without sound agrees.
+const KLING_2_6_PRO: MeteredPrice = {
+  unit: "seconds",
+  rates: { any: 0.0666 },
+  soundRate: 0.1332,
+  billsOutput: true,
+  billsInputVideos: false,
+};
+
 const GENJUTSU: MeteredPrice = {
   unit: "seconds",
   rates: { "480p": 0.318, "720p": 0.681, "1080p": 1.632 },
@@ -360,6 +373,8 @@ const METERED: Record<string, MeteredPrice> = {
   "alibaba/happy-wan-prime/reference-to-video": HAPPY_WAN_PRIME,
   "alibaba/happy-wan-prime/video-edit": HAPPY_WAN_PRIME,
   "alibaba/happy-wan-prime/video-extend": HAPPY_WAN_PRIME,
+  "kling-video/v2.6/pro/text-to-video": KLING_2_6_PRO,
+  "kling-video/v2.6/pro/image-to-video": KLING_2_6_PRO,
   "higgsfield/genjutsu/motion-transfer/v1.0": GENJUTSU,
   "higgsfield/genjutsu/object-swap/v1.0": GENJUTSU,
   "higgsfield/genjutsu/restyle/v1.0": GENJUTSU,
@@ -398,6 +413,8 @@ export type HiggsfieldUsage = {
   imageCount: number;
   // The requested resolution ("" when the model has none)
   resolution: string;
+  // Made with sound: the default unless "sound" is "off"
+  sound?: boolean;
 };
 
 const round4 = (value: number) => Math.round(value * 10_000) / 10_000;
@@ -424,6 +441,7 @@ export function meteredCostUsd(model: string, usage: HiggsfieldUsage): number | 
   const resolution = resolutionOf(usage) as Resolution;
   let rate = price.rates[resolution] ?? price.rates.any;
   if (rate === undefined) return null;
+  if (usage.sound && price.soundRate !== undefined) rate = price.soundRate;
 
   if (usage.inputVideoSeconds.length && price.videoInputFactor) {
     rate *= price.videoInputFactor;
@@ -490,6 +508,7 @@ export function approxMeteredCostUsd(
     inputVideoSeconds: [],
     imageCount: urlCount(input.image_urls),
     resolution,
+    sound: input.sound !== "off",
   });
 }
 
@@ -514,7 +533,7 @@ export function higgsfieldPriceHint(model: string): string | null {
   });
 
   const low = Math.min(...perSecond);
-  const high = Math.max(...perSecond);
+  const high = Math.max(...perSecond, price.soundRate ?? 0);
 
   return low === high
     ? `$${low.toFixed(2)} / sec`

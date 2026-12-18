@@ -648,6 +648,7 @@ async function measureRun(
     inputVideoSeconds: inputInfo.map((info) => info!.seconds),
     imageCount: urls(inputs.image_urls).length,
     resolution: typeof inputs.resolution === "string" ? inputs.resolution : "",
+    sound: inputs.sound !== "off",
   };
 }
 

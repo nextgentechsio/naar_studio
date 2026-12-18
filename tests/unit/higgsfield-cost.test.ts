@@ -50,6 +50,20 @@ describe("Higgsfield metered prices", () => {
     ).toBeCloseTo(3.18, 2);
   });
 
+  it("matches a real Kling 2.6 Pro bill ($0.333 for 5s without sound), and doubles with sound", () => {
+    for (const task of ["image-to-video", "text-to-video"]) {
+      const model = `kling-video/v2.6/pro/${task}`;
+      expect(higgsfieldPriceKind(model)).toBe("metered");
+      expect(higgsfieldPriceHint(model)).toBe("$0.07–$0.13 / sec");
+      expect(approxMeteredCostUsd(model, { duration: 5, sound: "off" })).toBe(0.333);
+      expect(approxMeteredCostUsd(model, { duration: 10, sound: "on" })).toBe(1.332);
+      // Kling adds sound unless told not to
+      expect(approxMeteredCostUsd(model, { duration: 5 })).toBe(0.666);
+      expect(meteredCostUsd(model, usage({ outputSeconds: 5, resolution: "" }))).toBe(0.333);
+      expect(meteredCostUsd(model, usage({ outputSeconds: 5, resolution: "", sound: true }))).toBe(0.666);
+    }
+  });
+
   it("bills per second where Higgsfield does", () => {
     expect(meteredCostUsd("alibaba/wan-3.0/text-to-video", usage({ resolution: "1080p" }))).toBe(1);
     // Genjutsu: input seconds only, rounded up

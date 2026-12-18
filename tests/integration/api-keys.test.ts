@@ -363,9 +363,9 @@ describe("the other platforms and uploads", () => {
       if (current.status === "succeeded" && current.output) break;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    expect(current).toMatchObject({ status: "succeeded", costUsd: 1.7334, output: { contentType: "video/mp4" } });
+    expect(current).toMatchObject({ status: "succeeded", costUsd: 1.3235, output: { contentType: "video/mp4" } });
     const expense = await (await db()).collection("expenses").findOne({ _id: id as never });
-    expect(expense).toMatchObject({ provider: "higgsfield", amountUsd: 1.7334, apiKeyName: "All platforms", userId: alice.id });
+    expect(expense).toMatchObject({ provider: "higgsfield", amountUsd: 1.3235, apiKeyName: "All platforms", userId: alice.id });
   });
 
   it("runs an ElevenLabs model, billed by the text", async () => {

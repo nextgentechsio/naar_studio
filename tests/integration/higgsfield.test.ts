@@ -119,9 +119,8 @@ describe("higgsfield", () => {
     // Settings the model doesn't have are dropped
     const { data } = await start(alice.session, { ...VALID, sneaky: "x", multi_prompt: "[]" });
     const id = (data.tracking as { predictionId: string }).predictionId;
-    // Before the run: a 16:9 720p 5s video
-    // (1280 × 720 × 5 × 24 / 1024 = 108,000 tokens × $0.0214 / 1000)
-    expect(data.costUsd).toBe(2.3112);
+    // Before the run: 5s at 720p, $0.2647 a second
+    expect(data.costUsd).toBe(1.3235);
 
     // Sent exactly the model's inputs, to the model's path
     const sent = (await replicateRequests()).filter((r) => r.path === "/hf/bytedance/seedance-2.5/text-to-video").at(-1);
@@ -146,9 +145,7 @@ describe("higgsfield", () => {
     const done = await poll(alice.session, id);
     expect(done.data.status).toBe("succeeded");
     expect(done.data.finalizing).toBeUndefined();
-    // What Higgsfield bills: the video came out 720 × 960
-    // (720 × 960 × 5 × 24 / 1024 = 81,000 tokens)
-    expect(done.data.costUsd).toBe(1.7334);
+    expect(done.data.costUsd).toBe(1.3235);
     // Our saved copy, not Higgsfield's link
     expect(done.data.output).toBe(`/api/generations/${id}/output`);
 
@@ -159,7 +156,7 @@ describe("higgsfield", () => {
     expect(Buffer.from(await saved.arrayBuffer()).equals(FAKE_OUTPUT_MP4)).toBe(true);
 
     const expense = await (await db()).collection("expenses").findOne({ _id: id as never });
-    expect(expense).toMatchObject({ provider: "higgsfield", amountUsd: 1.7334, model: "bytedance/seedance-2.5/text-to-video" });
+    expect(expense).toMatchObject({ provider: "higgsfield", amountUsd: 1.3235, model: "bytedance/seedance-2.5/text-to-video" });
 
     const history = await api("/api/generations?options=0", { session: alice.session });
     const row = (history.data.generations as { id: string; provider: string; status: string }[]).find((item) => item.id === id);
@@ -169,7 +166,7 @@ describe("higgsfield", () => {
     expect((await poll(bob.session, id)).status).toBe(404);
   });
 
-  it("bills input videos too, at the video-input rate", async () => {
+  it("bills a video edit by the length of the video it edits", async () => {
     const { status, data } = await start(
       alice.session,
       { prompt: "make it night", video_url: `${replicateUrl}/__control/input.mp4`, resolution: "720p" },
@@ -183,10 +180,9 @@ describe("higgsfield", () => {
     const id = (data.tracking as { predictionId: string }).predictionId;
     await setRequest(id, { status: "completed", video: { url: `${replicateUrl}/__control/output.mp4` } });
 
-    // 720 × 960 × (4s input + 5s output) × 24 / 1024
-    // = 145,800 tokens × $0.0214 × 0.6 / 1000
+    // 4s of input video × $0.3264 at 720p
     const done = await poll(alice.session, id);
-    expect(done.data.costUsd).toBe(1.8721);
+    expect(done.data.costUsd).toBe(1.3056);
   });
 
   it("refuses an input video Seedance wouldn't accept, before starting", async () => {
@@ -305,8 +301,8 @@ describe("higgsfield", () => {
     const asked = (await replicateRequests()).filter((r) => r.path === `/hf/estimate/${SOUL}`).at(-1);
     expect(asked?.body).toEqual({ prompt: "x", image_urls: ["https://example.com/placeholder.png"] });
 
-    // Metered: the 16:9 figure
-    expect((await quote(SEEDANCE, { ...VALID, resolution: "480p", duration: 4 })).data).toEqual({ kind: "metered", costUsd: 0.8224 });
+    // Metered: our per-second figure
+    expect((await quote(SEEDANCE, { ...VALID, resolution: "480p", duration: 4 })).data).toEqual({ kind: "metered", costUsd: 0.4708 });
 
     expect((await quote("nope/nope", {})).status).toBe(404);
     expect((await quote(SOUL, {}, null)).status).toBe(401);

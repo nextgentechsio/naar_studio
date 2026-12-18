@@ -8,6 +8,7 @@ import {
   minImageSide,
   videoLengthProblem,
   meteredCostUsd,
+  pricedSettings,
   taskFromSlug,
   videoLimitsFor,
   type HiggsfieldModel,
@@ -616,6 +617,7 @@ const urls = (value: unknown): string[] =>
 // What a metered run produced: the output video, and
 // each input video's length. Null if any can't be read.
 async function measureRun(
+  model: string,
   inputs: Record<string, unknown>,
   outputUrl: string
 ): Promise<HiggsfieldUsage | null> {
@@ -647,8 +649,7 @@ async function measureRun(
     outputSeconds: Number.isFinite(requested) && requested > 0 ? requested : video.seconds,
     inputVideoSeconds: inputInfo.map((info) => info!.seconds),
     imageCount: urls(inputs.image_urls).length,
-    resolution: typeof inputs.resolution === "string" ? inputs.resolution : "",
-    sound: inputs.sound !== "off",
+    ...pricedSettings(model, inputs),
   };
 }
 
@@ -673,7 +674,7 @@ export async function higgsfieldRunCostUsd(
       return generation.quotedCostUsd ?? quoteHiggsfield(generation.model, inputs);
 
     case "metered": {
-      const usage = await measureRun(inputs, outputUrl);
+      const usage = await measureRun(generation.model, inputs, outputUrl);
       if (usage) return meteredCostUsd(generation.model, usage);
 
       // Shouldn't happen (the output is what we save);

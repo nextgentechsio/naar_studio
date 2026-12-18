@@ -144,6 +144,15 @@ export function videoLengthProblem(seconds: number, limits: VideoLimits): string
   return null;
 }
 
+// The smallest side (px) a reference image may have, or
+// null when we know of no limit. Wan fails a run with a
+// smaller one with just "Generation failed". From our own
+// runs (Dec 2026): all 12 failures had a side of 215 or
+// 234, and none of 116 successes had one under 247.
+export function minImageSide(model: string): number | null {
+  return /^alibaba\/(happy-)?wan[^/]*\/reference-to-video$/.test(model) ? 240 : null;
+}
+
 // Seedance itself, and Cinema Studio (built on it)
 export function videoLimitsFor(model: string): VideoLimits | null {
   return /^bytedance\/seedance-|^higgsfield\/cinema-studio\//.test(model) ? SEEDANCE_VIDEO : null;

@@ -170,6 +170,26 @@ const HF_MODELS = [
     },
   },
   {
+    slug: "alibaba/happy-wan/reference-to-video",
+    title: "Happy Wan",
+    description: "Reference to video",
+    operation_type: ["video2video"],
+    output_type: "video",
+    base_credits: "0.0000",
+    is_workflow: false,
+    input_schema: {
+      type: "object",
+      required: ["prompt"],
+      properties: {
+        prompt: { type: "string", minLength: 1 },
+        image_urls: { type: "array", items: { type: "string", format: "uri" } },
+        duration: { type: "integer", default: 5 },
+        resolution: { type: "string", enum: ["720p", "1080p"], default: "720p" },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     slug: "higgsfield-ai/soul/v2/image-to-image",
     title: "Soul 2",
     description: "Image to image",

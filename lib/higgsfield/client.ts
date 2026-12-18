@@ -5,6 +5,7 @@ import {
   categoryFor,
   fitVideo,
   higgsfieldPriceKind,
+  minImageSide,
   videoLengthProblem,
   meteredCostUsd,
   taskFromSlug,
@@ -13,6 +14,7 @@ import {
   type HiggsfieldUsage,
 } from "@/lib/higgsfield/models";
 import { shapeInputs, type InputSchema } from "@/lib/replicate/inputs";
+import { imageInfo } from "@/lib/storage/image-info";
 import { videoInfo } from "@/lib/storage/video-info";
 
 // --------------------------------------------------
@@ -726,4 +728,40 @@ export async function checkInputVideos(
   }
 
   return null;
+}
+
+// --------------------------------------------------
+// INPUT IMAGE CHECK (before a run starts)
+//
+// Wan refuses small reference images without saying why
+// (minImageSide): name the image and its size instead.
+// Images that can't be measured are let through.
+// --------------------------------------------------
+
+export async function checkInputImages(
+  model: string,
+  input: Record<string, unknown>
+): Promise<string | null> {
+  const min = minImageSide(model);
+  if (min === null) return null;
+
+  const images = urls(input.image_urls);
+  const sizes = await Promise.all(
+    images.map(async (image) => {
+      try {
+        const url = new URL(image);
+        return isMeasurableInput(url) ? await imageInfo(url, isMeasurableInput) : null;
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const small = sizes.flatMap((size, index) =>
+    size && Math.min(size.width, size.height) < min ? [`image ${index + 1} is ${size.width}×${size.height}`] : []
+  );
+  if (!small.length) return null;
+
+  const found = small.join(", ");
+  return `${found[0].toUpperCase()}${found.slice(1)} pixels: too small for this model, which needs at least ${min} on each side. Use a larger version of ${small.length === 1 ? "it" : "them"}.`;
 }

@@ -9,6 +9,7 @@ import type { PublicProject } from "@/lib/auth/roles";
 import { recordGeneration } from "@/lib/generations";
 import {
   cancelHiggsfieldRequest,
+  checkInputImages,
   checkInputVideos,
   findHiggsfieldModel,
   higgsfieldConfigured,
@@ -138,6 +139,10 @@ export async function startHiggsfieldGeneration(input: StartHiggsfieldInput): Pr
   // Videos the model would refuse (e.g. too few pixels)
   const videoProblem = await checkInputVideos(model, shaped);
   if (videoProblem) return fail(videoProblem);
+
+  // Images it would refuse (too small), the same way
+  const imageProblem = await checkInputImages(model, shaped);
+  if (imageProblem) return fail(imageProblem);
 
   let started: Awaited<ReturnType<typeof startHiggsfield>>;
   // Higgsfield's exact price for this run, asked for

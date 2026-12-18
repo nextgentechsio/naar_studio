@@ -81,6 +81,7 @@ describe("higgsfield", () => {
       expect.objectContaining({ id: SEEDANCE, output: "video", category: "text-to-video", task: "Text to video" }),
       expect.objectContaining({ id: "bytedance/seedance-2.5/reference-to-video", output: "video", category: "image-to-video", task: "Reference to video" }),
       expect.objectContaining({ id: SEEDANCE_EDIT, output: "video", category: "video-to-video", task: "Video edit" }),
+      expect.objectContaining({ id: "alibaba/happy-wan/reference-to-video", output: "video", task: "Reference to video" }),
       expect.objectContaining({ id: SOUL, output: "image", category: "image-edit", task: "Image to image" }),
     ]);
     expect((await api("/api/higgsfield/models")).status).toBe(401);
@@ -220,6 +221,25 @@ describe("higgsfield", () => {
 
     const after = (await replicateRequests()).filter((r) => r.path === `/hf/${SEEDANCE_EDIT}`).length;
     expect(after).toBe(before);
+  });
+
+  it("refuses a reference image too small for Wan, naming it, before starting", async () => {
+    const WAN = "alibaba/happy-wan/reference-to-video";
+    const picture = (w: number, h: number) => `${replicateUrl}/__control/picture.png?w=${w}&h=${h}`;
+    const sent = async () => (await replicateRequests()).filter((r) => r.path === `/hf/${WAN}`).length;
+    const run = (image_urls: string[]) => start(alice.session, { prompt: "open the box", image_urls }, project.name, WAN);
+
+    const before = await sent();
+    const { status, data } = await run([picture(1200, 800), picture(244, 215)]);
+    expect(status).toBe(400);
+    expect(data.error).toBe(
+      "Image 2 is 244×215 pixels: too small for this model, which needs at least 240 on each side. Use a larger version of it."
+    );
+    expect(await sent()).toBe(before);
+
+    // Large enough, or not ours to measure: started
+    expect((await run([picture(240, 240)])).status).toBe(200);
+    expect((await run(["https://example.com/tiny.png"])).status).toBe(200);
   });
 
   it("records Higgsfield's quote for models it prices per run", async () => {
